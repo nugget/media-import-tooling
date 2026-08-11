@@ -1,11 +1,34 @@
 # media-import-tooling
 
-Helpers for turning MakeMKV rips into a Jellyfin library: identifying what every
-title on a disc actually is, naming and flagging audio and subtitle tracks, and
-generating thumbnails for extras.
+Helpers for turning MakeMKV rips into a well-formed media library: identifying
+what every title on a disc actually is, naming and flagging audio and subtitle
+tracks, and generating thumbnails for extras.
 
 These are small, single-purpose scripts meant to be run by hand while working a
 disc. Nothing here is a pipeline — the judgement calls stay with the operator.
+
+## Which media server?
+
+Built and used against **Jellyfin**, and the library-layout advice here reflects
+that. But most of what these scripts do happens *below* the media server: they
+read discs, and they write names and flags into Matroska headers with
+`mkvpropedit`. A track labelled `Commentary by Ben Affleck and Chris Terrio` and
+flagged `flag-commentary` reads correctly in Jellyfin, Plex, Emby, Kodi, VLC and
+anything else that understands Matroska, because the metadata lives in the file
+rather than in a server's database.
+
+So if you are running something else, the identification and tagging tools should
+work unchanged. What differs is the layout around the files:
+
+| | Jellyfin / Emby | Plex |
+|---|---|---|
+| Extras | `extras/`, plus typed folders (`interviews/`, `featurettes/`, …) | typed folders (`Featurettes/`, `Interviews/`, …) or `-behindthescenes` filename suffixes |
+| Trailers | `trailers/` | `Trailers/` or `-trailer` suffix |
+| Alternate cuts | labelled files in one folder | `Movie (Year) {edition-Extended}.mkv` |
+| Extra thumbnails | `<basename>.jpg` beside the video | handled by the server; sidecars are ignored |
+
+Patches that make the layout side configurable for other servers are welcome. The
+per-file work needs no such accommodation — it is already portable.
 
 ## Requirements
 
@@ -88,6 +111,8 @@ nothing. Use `os.listdir` and pass paths as arguments.
 
 ## Jellyfin notes
 
+These are Jellyfin-specific; skip them if you run something else.
+
 Extras cannot own NFO metadata (upstream closed as not-planned), so descriptions
 have to be pushed through the API and written as sidecars separately. Images *are*
 picked up from `<basename>.jpg` beside the video via the local image provider.
@@ -97,3 +122,7 @@ header with the `MediaBrowser` scheme and the **`ApiKey`** query parameter (capi
 A, capital K) survive; the lowercase `api_key` parameter and the `X-Emby-*`
 headers are rejected. Also: auto-resolved alternate versions are dropped on
 upgrade and a **full library scan is required** afterwards to rebuild them.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
