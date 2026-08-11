@@ -12,7 +12,8 @@ Read them together:
 
     track type            correlation   level in film's silent gaps
     ------------------    -----------   ---------------------------
-    lossy companion core     ~0.99          +0 dB   (same mix)
+    lossy companion core     0.99+          +0..2 dB (same mix; small lift in
+                                            quiet passages is its noise floor)
     foreign dub            0.91-0.96        ~0 dB   (shared M&E bed, dialogue retimed)
     descriptive audio      0.60-0.75        +5..8 dB (film bed + added narration)
     commentary             0.25-0.45       +10..15 dB (talking regardless of the film)
@@ -65,7 +66,14 @@ def pearson(a, b):
 
 
 def classify(r, lift):
-    if r >= 0.97 and abs(lift) < 2:
+    # Decide the companion core on correlation alone. In a near-silent passage a
+    # lossy companion shows a small POSITIVE lift from its own quantisation noise
+    # floor rather than from added content, so a tight lift threshold misfiles it
+    # as a dub. Observed on the Fellowship extended cut: r=0.996 with +2.4 dB lift
+    # in a window whose quiet quartile sat at -57 dB; the same track measured
+    # +0.6 dB in a louder window. Correlation separated them cleanly throughout
+    # (companion 0.996-0.998, dubs 0.908-0.952).
+    if r >= 0.985:
         return "companion core (same mix)"
     if r >= 0.88 and lift < 3:
         return "foreign dub"
