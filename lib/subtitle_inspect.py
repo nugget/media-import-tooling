@@ -4,8 +4,9 @@
 Two questions come up on every disc:
 
   * is this English track full subtitles or a forced-narrative track?
-    Cue count answers it. A full track for a feature runs 1500-3000 cues and
-    spans the whole runtime; a forced track runs 50-300 and starts late.
+    Cue count answers it. A full track for a feature runs roughly 800-1500
+    displayed cues and spans the whole runtime; a forced track runs well under
+    200 and starts late.
 
   * is the full track SDH?
     Only reading cues answers it. Look for bracketed sound descriptions
@@ -38,19 +39,31 @@ def list_subs(path):
             print("  " + line)
 
 
-def cue_times(path, index):
+# A PGS stream emits two packets per displayed subtitle: the display segment
+# carrying the bitmap, and a small "clear screen" segment ending it. Counting
+# every packet therefore roughly DOUBLES the apparent cue count, and picking
+# timestamps without filtering will land on clear segments, which render nothing.
+# Display segments are kilobytes; clear segments are a few dozen bytes.
+CLEAR_SEGMENT_MAX_BYTES = 1000
+
+
+def cue_times(path, index, displayed_only=True):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", str(index),
-         "-show_entries", "packet=pts_time", "-of", "csv=p=0", path],
+         "-show_entries", "packet=pts_time,size", "-of", "csv=p=0", path],
         capture_output=True, text=True).stdout
     ts = []
     for line in out.splitlines():
-        v = line.split(",")[0].strip()
-        if v:
-            try:
-                ts.append(float(v))
-            except ValueError:
-                pass
+        parts = line.split(",")
+        if len(parts) < 2 or not parts[0].strip():
+            continue
+        try:
+            t, size = float(parts[0]), int(parts[1])
+        except ValueError:
+            continue
+        if displayed_only and size <= CLEAR_SEGMENT_MAX_BYTES:
+            continue
+        ts.append(t)
     return ts
 
 
@@ -116,7 +129,7 @@ def main():
         ts = cue_times(a.file, a.count)
         if ts:
             print("stream %d: %d cues, %.1fs -> %.1fs" % (a.count, len(ts), ts[0], ts[-1]))
-            print("  %s" % ("looks like a full track" if len(ts) > 800
+            print("  %s" % ("looks like a full track" if len(ts) > 500
                             else "looks like a forced-narrative track"))
         else:
             print("stream %d: no cues" % a.count)
