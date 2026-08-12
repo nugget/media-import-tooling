@@ -93,6 +93,11 @@ player doesn't offer a mix that isn't distinct. When channel counts differ (7.1
 TrueHD with a 5.1 AC-3 companion), say "companion" explicitly rather than
 mislabelling the channel count.
 
+**PGS emits two packets per subtitle.** A display segment carrying the bitmap,
+then a small "clear screen" segment ending it. Counting every packet roughly
+doubles the apparent cue count, and picking timestamps without filtering lands on
+clear segments, which render nothing at all. Filter to packets over ~1 KB.
+
 **Subtitles sit in the letterbox bar.** On scope films a crop of the lower third
 misses them entirely. Render full frames.
 
