@@ -41,7 +41,8 @@ anywhere.
 | Script | What it answers |
 |---|---|
 | `lib/scan_titles.py` | What's on this disc? Parses a `makemkvcon info` log into a title table sorted by runtime. |
-| `lib/scan_streams.py` | What's in one title? Per-stream detail from the same log, with the subtitle forced-only count subtracted. |
+| `lib/scan_streams.py` | What's in one title? Per-stream detail from the same log, including MakeMKV's stream flags. |
+| `lib/rip_result.py` | Did that rip actually save anything? `makemkvcon` exits 0 even when it saves nothing. |
 | `lib/probe_mkv.py` | What's in the finished file? Stream list with names, languages and flags. |
 | `lib/audio_identify.py` | Is this unnamed track a commentary, descriptive audio, a dub, or a lossy companion core? |
 | `lib/subtitle_inspect.py` | Is this subtitle track full or forced, and is it SDH? |
@@ -54,6 +55,7 @@ makemkvcon -r --cache=512 --minlength=15 info disc:0 > scan.log
 python3 lib/scan_titles.py scan.log            # pick the feature, spot duplicates
 python3 lib/scan_streams.py scan.log 4         # inspect the feature's streams
 # ...rip...
+python3 lib/rip_result.py rip.log --expect feature.mkv   # $? from makemkvcon is a lie
 python3 lib/probe_mkv.py feature.mkv
 python3 lib/audio_identify.py feature.mkv --main 0:a:0 \
         --candidates 0:a:2 0:a:18 --controls 0:a:3 0:a:5
@@ -117,6 +119,24 @@ nothing.
 **Bracketed paths break shell globbing.** `[tmdbid-120]` is a character class, so
 Python's `glob.glob`, and `sed`/parameter expansion in shell, all silently return
 nothing. Use `os.listdir` and pass paths as arguments.
+
+**`makemkvcon` exits 0 even when it saves nothing.** A rip that hit an
+unreadable sector printed `Copy complete. 0 titles saved, 1 failed.` and still
+returned 0. Driving it in a loop over a season, `$?` will happily report success
+for an episode that produced no file. Check with `rip_result.py`, which parses
+the completion message and confirms the output exists.
+
+Parse the message *codes*, not the text — and note that **success and failure
+use different codes**. A clean run emits 5036/5005 carrying only a saved count;
+a run with failures emits 5037/5004 carrying saved *and* failed. A checker that
+knows only the failure pair calls every successful rip a failure.
+
+Read errors alone do not condemn the output. The pass that recovered a failed
+episode still logged 5 of them; MakeMKV retried through, the content hash table
+verified the M2TS, and the file decoded start to finish. Errors mean the media
+is marginal, not that the result is bad — but *do* compare the reported byte
+offsets across runs. A repeat at the same offset is a fixed defect; a moving
+one is a marginal read worth retrying.
 
 **Title numbers restart on every disc.** Each disc in a set has its own `t00`,
 `t01`, `t05`. Anything keyed on the title tag alone — a cache, a temp file, a
