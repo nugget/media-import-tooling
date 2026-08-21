@@ -1,4 +1,15 @@
+"""What's on this disc? A title table from a `makemkvcon info` log, by runtime.
+
+Usage:
+    scan_titles.py LOG
+"""
 import re, sys, collections
+
+if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+    print(__doc__.strip())
+    raise SystemExit(0)
+if len(sys.argv) != 2:
+    raise SystemExit("usage: scan_titles.py LOG")
 log = sys.argv[1]
 titles = collections.defaultdict(dict)
 streams = collections.defaultdict(lambda: collections.defaultdict(dict))

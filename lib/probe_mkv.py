@@ -1,4 +1,15 @@
+"""What's in the finished file? Streams with names, languages and flags.
+
+Usage:
+    probe_mkv.py FILE
+"""
 import json, subprocess, sys
+
+if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+    print(__doc__.strip())
+    raise SystemExit(0)
+if len(sys.argv) != 2:
+    raise SystemExit("usage: probe_mkv.py FILE")
 f = sys.argv[1]
 j = json.loads(subprocess.run(["ffprobe","-v","error","-show_entries",
     "stream=index,codec_type,codec_name,profile,channels,width,height,bit_rate:"
