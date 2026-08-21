@@ -4,6 +4,9 @@ Strategy: skip the head (title cards/idents) and the tail (end credits), then le
 ffmpeg's `thumbnail` filter choose the most representative frame in that window.
 Reject frames that are near-black, blown out, or flat (a static card), and retry
 in a later window if needed.
+
+Usage:
+    pickthumb.py SRC DST [WIDTH]
 """
 import json, os, subprocess, sys
 
@@ -56,6 +59,11 @@ def pick(src, dst, width=None):
     return best
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        raise SystemExit(0)
+    if not 3 <= len(sys.argv) <= 4:
+        raise SystemExit("usage: pickthumb.py SRC DST [WIDTH]")
     src, dst = sys.argv[1], sys.argv[2]
     w = int(sys.argv[3]) if len(sys.argv) > 3 else None
     r = pick(src, dst, w)
