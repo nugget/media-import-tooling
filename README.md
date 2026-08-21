@@ -44,6 +44,7 @@ anywhere.
 | `lib/scan_streams.py` | What's in one title? Per-stream detail from the same log, including MakeMKV's stream flags. |
 | `lib/rip_disc.py` | Rip titles, verifying each output is the title that was actually asked for. |
 | `lib/rip_result.py` | Did that rip actually save anything? `makemkvcon` exits 0 even when it saves nothing. |
+| `lib/tag_episode.py` | Name and flag one episode's tracks: commentaries, companion cores, forced subtitles. |
 | `lib/probe_mkv.py` | What's in the finished file? Stream list with names, languages and flags. |
 | `lib/audio_identify.py` | Is this unnamed track a commentary, descriptive audio, a dub, or a lossy companion core? |
 | `lib/subtitle_inspect.py` | Is this subtitle track full or forced, and is it SDH? |
