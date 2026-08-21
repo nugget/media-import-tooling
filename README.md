@@ -42,6 +42,7 @@ anywhere.
 |---|---|
 | `lib/scan_titles.py` | What's on this disc? Parses a `makemkvcon info` log into a title table sorted by runtime. |
 | `lib/scan_streams.py` | What's in one title? Per-stream detail from the same log, including MakeMKV's stream flags. |
+| `lib/rip_disc.py` | Rip titles, verifying each output is the title that was actually asked for. |
 | `lib/rip_result.py` | Did that rip actually save anything? `makemkvcon` exits 0 even when it saves nothing. |
 | `lib/probe_mkv.py` | What's in the finished file? Stream list with names, languages and flags. |
 | `lib/audio_identify.py` | Is this unnamed track a commentary, descriptive audio, a dub, or a lossy companion core? |
@@ -54,8 +55,8 @@ Typical run against a disc:
 makemkvcon -r --cache=512 --minlength=15 info disc:0 > scan.log
 python3 lib/scan_titles.py scan.log            # pick the feature, spot duplicates
 python3 lib/scan_streams.py scan.log 4         # inspect the feature's streams
-# ...rip...
-python3 lib/rip_result.py rip.log --expect feature.mkv   # $? from makemkvcon is a lie
+python3 lib/rip_disc.py scan.log ./out 4 7 9   # rips AND verifies it got those titles
+python3 lib/rip_result.py ./out/riplog-t4.txt --expect ./out/*_t04.mkv
 python3 lib/probe_mkv.py feature.mkv
 python3 lib/audio_identify.py feature.mkv --main 0:a:0 \
         --candidates 0:a:2 0:a:18 --controls 0:a:3 0:a:5
@@ -137,6 +138,21 @@ verified the M2TS, and the file decoded start to finish. Errors mean the media
 is marginal, not that the result is bad — but *do* compare the reported byte
 offsets across runs. A repeat at the same offset is a fixed defect; a moving
 one is a marginal read worth retrying.
+
+**`makemkvcon mkv` does not always enumerate the same titles as `makemkvcon
+info`.** With identical flags on the same disc, `info` offered 29 titles and
+`mkv` offered 26 -- it silently dropped the episode's playlists because their
+first sector was unreadable. Every index then pointed at a DIFFERENT title, one
+or more positions along. Twenty titles ripped, every completion message said
+success, every output file existed, and not one was the title requested; four
+were duplicates of each other and the episode was absent entirely.
+
+Neither "did it save something" nor "does the file exist" detects this, because
+both were true. The check that does is comparing each output's DURATION against
+the duration the scan recorded for that title -- `rip_disc.py` does this and
+aborts on the first mismatch rather than the twentieth. Treat a divergence as a
+reason to stop, not an off-by-one to correct: the omissions need not be
+contiguous.
 
 **Title numbers restart on every disc.** Each disc in a set has its own `t00`,
 `t01`, `t05`. Anything keyed on the title tag alone — a cache, a temp file, a
