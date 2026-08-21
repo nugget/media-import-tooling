@@ -9,7 +9,10 @@ Four things can go wrong, and three of them are silent:
 2. The output file can be missing even when MakeMKV claims success.
 
 3. `makemkvcon mkv` DOES NOT ALWAYS ENUMERATE THE SAME TITLES AS `makemkvcon
-   info`, even with identical flags. On a Game of Thrones season 5 disc, info
+   info`, even with identical flags. Compare the PLAYLIST each index resolved
+   to -- not the duration. Durations disagree by a second or two routinely,
+   because the scan reports whole seconds and ffprobe measures the muxed
+   stream; treating that as evidence of a wrong title aborts correct rips. On a Game of Thrones season 5 disc, info
    offered 29 titles and mkv offered 26 -- it dropped the episode's playlists
    because their first sector was unreadable. Every index then referred to a
    DIFFERENT title, one or more positions along. Twenty titles ripped
@@ -72,8 +75,8 @@ def main():
     ap.add_argument("titles", nargs="+", type=int)
     ap.add_argument("--logdir", default=None,
                     help="where to write per-title MakeMKV logs (default: dest)")
-    ap.add_argument("--tolerance", type=float, default=2.0,
-                    help="seconds of allowed duration drift (default 2)")
+    ap.add_argument("--tolerance", type=float, default=5.0,
+                    help="seconds of duration drift before noting it (default 5)")
     a = ap.parse_args()
 
     DEST = a.dest
@@ -105,21 +108,33 @@ def main():
                 os.remove(path)
             continue
 
-        # The check that catches a shifted enumeration.
+        # Which title did we actually get? The PLAYLIST is the ground truth:
+        # a shifted enumeration means index N resolved to a different playlist
+        # than the scan recorded for it. Duration is only a secondary sanity
+        # check, because the scan reports whole seconds while ffprobe measures
+        # the muxed stream -- a couple of seconds of disagreement is normal and
+        # is NOT evidence of a wrong title. Treating duration as primary made
+        # this abort a correct rip whose playlist matched exactly.
+        rip_pl = {}
+        for m in re.finditer(r'"([0-9]+\.(?:mpls|m2ts))"[^\n]*?"(\d+)"\s*$', txt, re.M):
+            rip_pl[int(m.group(2))] = m.group(1)
+        want_pl, got_pl = scan_pl.get(t), rip_pl.get(t)
         want, got = dur.get(t), probe_duration(path)
-        if want and got and abs(got - want) > a.tolerance:
+
+        if want_pl and got_pl and want_pl != got_pl:
             mismatched.append(t)
-            rip_pl = {}
-            for m in re.finditer(r'"([0-9]+\.(?:mpls|m2ts))"[^\n]*?"(\d+)"\s*$', txt, re.M):
-                rip_pl[int(m.group(2))] = m.group(1)
-            print("### WRONG TITLE t%d: expected %.0fs, got %.0fs" % (t, want, got))
-            print("###   scan title %d = %s | rip title %d = %s"
-                  % (t, scan_pl.get(t, "?"), t, rip_pl.get(t, "?")))
+            print("### WRONG TITLE t%d: scan says %s, this rip says %s"
+                  % (t, want_pl, got_pl))
             print("###   scan enumerated %d titles, this rip enumerated %d"
                   % (len(scan_pl), len(rip_pl)))
             print("### ABORTING: every remaining index is suspect.")
             os.remove(path)
             break
+
+        if want and got and abs(got - want) > a.tolerance:
+            # Same playlist, different length: worth saying, not worth aborting.
+            print("### note t%d: duration %.0fs vs scan's %ds (playlist %s matches)"
+                  % (t, got, want, got_pl or "?"))
 
         ok += 1
         print("### ok t%d (%d/%d) %.0fs%s"
