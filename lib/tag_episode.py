@@ -22,18 +22,26 @@ Accumulated hard-won rules, all of which cost a wrong answer once:
 * Every flag is written explicitly as 0 or 1. mkvpropedit changes only what it
   is told, so a re-run leaves stale flags under corrected names.
 """
-import argparse, collections, csv, json, os, re, subprocess, sys
+import argparse, collections, csv, hashlib, json, os, re, subprocess, sys, tempfile
 
-# Cue counts are cached beside the FILE, not beside this script: title numbers
-# restart at t00 on every disc, so a cache keyed on anything less than the full
-# path collides across discs of the same set and yields another disc's data.
+CLEAR_SEGMENT_MAX_BYTES = 1000     # PGS clear-screen segment, not a displayed cue
+FORCED_MEDIAN_FRACTION = 0.2       # forced tracks sit two orders below the median
+
+
+# Cue counts are cached OUTSIDE the media tree, in a per-user cache directory,
+# under a name derived from a hash of the file's absolute path.
+#
+# Two constraints pull against each other. The key must be unique per file --
+# title numbers restart at t00 on every disc, so anything coarser collides
+# across discs of one set and silently serves another disc's packet data. But
+# the cache must not live beside the media either: doing that drops a directory
+# into every season folder of the library, which is the user's data, not ours.
+# Hashing the absolute path into a cache dir satisfies both.
 def cache_path(path):
-    d = os.path.join(os.path.dirname(os.path.abspath(path)), ".subcues")
+    d = os.path.join(tempfile.gettempdir(), "media-import-tooling", "subcues")
     os.makedirs(d, exist_ok=True)
-    return os.path.join(d, re.sub(r"[^A-Za-z0-9]+", "-",
-                                  os.path.basename(path)) + ".csv")
-CLEAR_SEGMENT_MAX_BYTES = 1000
-FORCED_MEDIAN_FRACTION = 0.2
+    key = hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:16]
+    return os.path.join(d, "%s.csv" % key)
 
 
 def sub_cues(path):
