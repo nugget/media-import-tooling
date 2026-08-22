@@ -50,7 +50,8 @@ def sub_cues(path):
         with open(cache, "w") as fh:
             subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s",
                 "-show_entries", "packet=stream_index,size,pts_time",
-                "-of", "csv=p=0", path], stdout=fh)
+                "-of", "csv=p=0", path],
+                stdin=subprocess.DEVNULL, stdout=fh)
     cue = collections.Counter()
     for row in csv.reader(open(cache)):
         if len(row) < 3:
@@ -77,7 +78,7 @@ def main():
 
     st = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries",
         "stream=index,codec_type,codec_name,channels,profile:stream_tags=language",
-        "-of", "json", a.file], capture_output=True, text=True).stdout)["streams"]
+        "-of", "json", a.file], capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout)["streams"]
     aud = [s for s in st if s["codec_type"] == "audio"]
     sub = [s for s in st if s["codec_type"] == "subtitle"]
     cue = sub_cues(a.file)
@@ -161,7 +162,7 @@ def main():
         print("  %-4s %-4s %-9s %-*s %s" % (sel, lang, meta, w, nm, note))
     print("\n%d audio, %d subtitle tracks" % (len(aud), len(sub)))
     if a.apply:
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, text=True)
         print(r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr.strip())
         sys.exit(r.returncode)
     print("(dry run)")

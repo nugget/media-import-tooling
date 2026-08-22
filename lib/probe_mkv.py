@@ -15,7 +15,7 @@ j = json.loads(subprocess.run(["ffprobe","-v","error","-show_entries",
     "stream=index,codec_type,codec_name,profile,channels,width,height,bit_rate:"
     "stream_tags=title,language:"
     "stream_disposition=default,forced,comment,hearing_impaired,visual_impaired",
-    "-of","json",f], capture_output=True, text=True).stdout)
+    "-of","json",f], capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout)
 for s in j["streams"]:
     t = s.get("tags", {}); d = s.get("disposition", {})
     fl = "".join(c for c, k in (("D","default"),("F","forced"),("C","comment"),

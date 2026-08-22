@@ -118,6 +118,22 @@ sidecar beside the video.
 metric that doesn't exist silently yields zero and any gate built on it passes
 nothing.
 
+**A child process reading stdin eats the script that is driving it.**
+`ffmpeg`, `whisper` and `makemkvcon` all read standard input, and a subprocess
+inherits the parent's. When these scripts are driven from a shell heredoc, the
+script *is* stdin, so a child that consumes a few bytes deletes them from the
+commands that have not been read yet. The failure surfaces on a LATER line and
+looks nothing like its cause: a loop over four titles reported
+
+    bash: line 14: rab: command not found
+
+because ffmpeg had swallowed the `g` of the next `grab` call, and the third
+title was silently never processed at all. Nothing errors at the call site, and
+re-running by hand always works, because an interactive shell is not a heredoc.
+
+Every `subprocess.run` here now passes `stdin=subprocess.DEVNULL`. Do the same
+in any wrapper you write, and pass `-nostdin` to `ffmpeg` invoked from a shell.
+
 **Bracketed paths break shell globbing.** `[tmdbid-120]` is a character class, so
 Python's `glob.glob`, and `sed`/parameter expansion in shell, all silently return
 nothing. Use `os.listdir` and pass paths as arguments.

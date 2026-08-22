@@ -49,7 +49,7 @@ def list_subs(path):
         ["ffprobe", "-v", "error", "-select_streams", "s",
          "-show_entries", "stream=index:stream_tags=language,title:"
                           "stream_disposition=forced,hearing_impaired",
-         "-of", "csv=p=0", path], capture_output=True, text=True).stdout
+         "-of", "csv=p=0", path], capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     for line in out.splitlines():
         if line.strip():
             print("  " + line)
@@ -67,7 +67,7 @@ def cue_times(path, index, displayed_only=True):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", str(index),
          "-show_entries", "packet=pts_time,size", "-of", "csv=p=0", path],
-        capture_output=True, text=True).stdout
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     ts = []
     for line in out.splitlines():
         parts = line.split(",")
@@ -95,7 +95,7 @@ def survey(path):
     meta = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
          "stream=index:stream_tags=language", "-of", "json", path],
-        capture_output=True, text=True).stdout
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     lang = {s["index"]: s.get("tags", {}).get("language", "?")
             for s in json.loads(meta)["streams"]}
     if not lang:
@@ -107,7 +107,7 @@ def survey(path):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
          "packet=stream_index,size,pts_time", "-of", "csv=p=0", path],
-        capture_output=True, text=True).stdout
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     cue, first, last = {}, {}, {}
     for line in out.splitlines():
         parts = line.split(",")
@@ -142,7 +142,7 @@ def audio_envelope(path):
          "-af", "pan=mono|c0=0.5*c0+0.5*c1+0.5*c2,aresample=8000,asetnsamples=8000,"
                 "astats=metadata=1:reset=1,"
                 "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
-         "-f", "null", "-"], capture_output=True, text=True).stdout
+         "-f", "null", "-"], capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     return [(-90.0 if v == "-inf" else float(v))
             for v in re.findall(r"RMS_level=(-?[\d.]+|-inf)", out)]
 
@@ -168,14 +168,14 @@ def render(path, index, ordinal, outdir, n=12):
             ["ffmpeg", "-y", "-v", "error", "-ss", "%.3f" % (t - 2.0), "-copyts",
              "-i", path, "-filter_complex",
              "[0:v][0:s:%d]overlay,select='gte(t\\,%.3f)',scale=700:-1" % (ordinal, t),
-             "-frames:v", "1", dst], capture_output=True)
+             "-frames:v", "1", dst], capture_output=True, stdin=subprocess.DEVNULL)
         if os.path.exists(dst):
             made += 1
     if made:
         subprocess.run(
             ["ffmpeg", "-y", "-v", "error", "-i", os.path.join(outdir, "cue_%02d.png"),
              "-filter_complex", "tile=2x%d:margin=4:padding=4" % -(-made // 2),
-             os.path.join(outdir, "sheet.png")], capture_output=True)
+             os.path.join(outdir, "sheet.png")], capture_output=True, stdin=subprocess.DEVNULL)
     print("rendered %d cues -> %s/sheet.png" % (made, outdir))
     print("NOTE: render full frames, not a crop. Subtitles often sit in the")
     print("      letterbox bar on scope films and a crop will miss them.")
