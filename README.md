@@ -118,6 +118,29 @@ sidecar beside the video.
 metric that doesn't exist silently yields zero and any gate built on it passes
 nothing.
 
+**MakeMKV sanitises the disc name when it builds output filenames.** The name
+it *reports* can contain characters the name it *writes* does not. A Monty
+Python disc reported
+
+    MONTY PYTHON’S LIFE OF BRIAN     (U+2019, bytes e2 80 99)
+
+and wrote
+
+    MONTY PYTHON'S LIFE OF BRIAN_t01.mkv   (ASCII apostrophe, 0x27)
+
+Anything that predicts the output path by pasting the reported name together
+with the title number therefore looks for a file that was never created. Four
+good rips were reported FAILED with "0 read errors" while sitting on disk, and
+the checker deleted nothing only because there was nothing at the path it
+guessed. Find the output by its `_tNN.mkv` suffix instead; the suffix is
+MakeMKV's own and survives any mangling of the leading name.
+
+**A title's container duration can be much longer than its video.** A Blu-ray
+menu asset on the same disc held 20 seconds of video (480 frames at 23.976) over
+a five-minute audio bed, so the container reported 300s against the scan's 20s.
+That is not a bad rip and not a wrong title -- it is how menus are authored.
+Compare durations as advisory only; the playlist is what settles identity.
+
 **A child process reading stdin eats the script that is driving it.**
 `ffmpeg`, `whisper` and `makemkvcon` all read standard input, and a subprocess
 inherits the parent's. When these scripts are driven from a shell heredoc, the

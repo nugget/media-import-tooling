@@ -99,13 +99,19 @@ def main():
         txt = read_log(log)
         saved = re.search(r"Copy complete\. (\d+) titles saved", txt)
         saved = int(saved.group(1)) if saved else 0
-        path = os.path.join(DEST, "%s_t%02d.mkv" % (disc, t))
+        # Locate the output by its "_tNN.mkv" suffix rather than predicting the
+        # whole name. MakeMKV reports the disc name with typographic characters
+        # but sanitises them when building the filename, so a predicted path can
+        # name a file that never existed. See the README entry.
+        found = sorted(f for f in os.listdir(DEST)
+                       if f.endswith("_t%02d.mkv" % t))
+        path = os.path.join(DEST, found[0]) if found else None
         errs = len(re.findall(r"MEDIUM ERROR|Posix error", txt))
 
-        if saved < 1 or not os.path.exists(path) or os.path.getsize(path) == 0:
+        if saved < 1 or not path or os.path.getsize(path) == 0:
             failed.append(t)
             print("### FAILED t%d -- %d read errors" % (t, errs))
-            if os.path.exists(path):
+            if path and os.path.exists(path):
                 os.remove(path)
             continue
 
