@@ -55,7 +55,7 @@ def scan_facts(path):
 def probe_duration(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                           "format=duration", "-of", "default=nk=1:nw=1", path],
-                         capture_output=True, text=True).stdout.strip()
+                         capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout.strip()
     try:
         return float(out)
     except ValueError:
@@ -63,7 +63,7 @@ def probe_duration(path):
 
 
 def mounted_volume():
-    out = subprocess.run(["mount"], capture_output=True, text=True).stdout
+    out = subprocess.run(["mount"], capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     m = re.search(r"^/dev/disk\d+ on /Volumes/(\S+) \(udf", out, re.M)
     return m.group(1) if m else None
 
@@ -94,6 +94,7 @@ def main():
         with open(log, "wb") as fh:
             subprocess.run([MMK, "-r", "--cache=1024", "--minlength=15",
                             "mkv", "disc:0", str(t), DEST],
+                           stdin=subprocess.DEVNULL,
                            stdout=fh, stderr=subprocess.STDOUT)
         txt = read_log(log)
         saved = re.search(r"Copy complete\. (\d+) titles saved", txt)

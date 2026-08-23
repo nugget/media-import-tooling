@@ -38,6 +38,16 @@ where correlation is nearly useless: the core is an encode of the same master
 and cancels deeply, while a genuine remix leaves a loud residual. The track
 above nulled at -32.9 dB, where a same-encode null lands near -60.
 
+Where a `makemkvcon` scan log exists, READ THE FLAGS FIRST -- they are decisive
+and these measurements are not. The 0.985 companion cut is a real boundary with
+real traffic near it: the TrueHD/DD pair on the Conquest and Rebellion Blu-ray
+measured r=0.983 and was reported here as an alternate mix, while the scan said
+plainly that the TrueHD had HasCoreAudio and the DD had CoreAudio|DerivedStream.
+The null did not rescue it either -- the core and two known dubs all landed
+within 0.2 dB of each other, so on that disc it separated nothing. Use
+scan_streams.py when you have the log, and treat this tool as what you fall back
+to when you do not.
+
 Always run known dubs as controls. Correlation alone does not separate a dub from
 descriptive audio; the silent-gap lift does.
 
@@ -63,7 +73,7 @@ def envelope(path, spec, start, dur):
                 "astats=metadata=1:reset=1,"
                 "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
          "-f", "null", "-"],
-        capture_output=True, text=True).stdout
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     return [(-90.0 if v == "-inf" else max(-90.0, float(v)))
             for v in re.findall(r"RMS_level=(-?[\d.]+|-inf)", out)]
 
@@ -73,7 +83,7 @@ def audio_languages(path):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
          "stream_tags=language", "-of", "json", path],
-        capture_output=True, text=True).stdout
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     try:
         streams = json.loads(out)["streams"]
     except (ValueError, KeyError):
@@ -147,7 +157,7 @@ def null_residual(path, main, other, start, dur):
          "[a][b]amix=inputs=2:duration=shortest:normalize=0,volumedetect"
          % (main, DOWNMIX, other, DOWNMIX),
          "-f", "null", "-"],
-        capture_output=True, text=True).stderr
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stderr
     m = re.search(r"mean_volume:\s*(-?[\d.]+)", out)
     return float(m.group(1)) if m else float("nan")
 

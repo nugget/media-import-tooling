@@ -12,14 +12,14 @@ import json, os, subprocess, sys
 
 def duration(path):
     out = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration",
-                          "-of","json",path], capture_output=True, text=True).stdout
+                          "-of","json",path], capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     return float(json.loads(out)["format"]["duration"])
 
 def stats(path):
     """mean luma, luma stddev, mean saturation for a single image."""
     out = subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",path,
         "-vf","signalstats,metadata=print:file=-","-frames:v","1","-f","null","-"],
-        capture_output=True, text=True).stdout
+        capture_output=True, stdin=subprocess.DEVNULL, text=True).stdout
     g = {}
     for line in out.splitlines():
         line = line.strip()
@@ -33,7 +33,7 @@ def grab(src, dst, start, window, nframes=240, width=None):
     vf = "thumbnail=n=%d" % nframes
     if width: vf += ",scale=%d:-1" % width
     subprocess.run(["ffmpeg","-y","-v","error","-ss","%.2f"%start,"-t","%.2f"%window,
-                    "-i",src,"-vf",vf,"-frames:v","1",dst], capture_output=True)
+                    "-i",src,"-vf",vf,"-frames:v","1",dst], capture_output=True, stdin=subprocess.DEVNULL)
     return os.path.exists(dst)
 
 def pick(src, dst, width=None):
@@ -52,10 +52,10 @@ def pick(src, dst, width=None):
         if best is None or score > best[0]:
             best = (score, lo, hi, y, dev, sat, ok)
             keep = dst + ".keep"
-            subprocess.run(["cp", dst, keep], capture_output=True)
+            subprocess.run(["cp", dst, keep], capture_output=True, stdin=subprocess.DEVNULL)
     keep = dst + ".keep"
     if os.path.exists(keep):
-        subprocess.run(["mv", keep, dst], capture_output=True)
+        subprocess.run(["mv", keep, dst], capture_output=True, stdin=subprocess.DEVNULL)
     return best
 
 if __name__ == "__main__":
